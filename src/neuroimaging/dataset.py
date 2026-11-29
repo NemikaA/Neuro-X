@@ -36,7 +36,7 @@ def discover_adni_samples(root_dir: str | Path) -> list[NeuroimagingSample]:
         if not file_path.is_file():
             continue
         name_lower = file_path.name.lower()
-        if not (name_lower.endswith(".nii") or name_lower.endswith(".nii.gz")):
+        if not name_lower.endswith((".nii", ".nii.gz")):
             continue
 
         parts = file_path.relative_to(base_path).parts
