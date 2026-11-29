@@ -93,7 +93,7 @@ def _classify_modality(path: Path) -> str | None:
 def build_neuroimaging_transforms(
     spatial_size: tuple[int, int, int] = (208, 256, 256),
     keys: tuple[str, ...] = ("brain_mask", "muse_seg"),
-    modes: tuple[str, ...] = ("nearest", "nearest"),
+    mode: str = "constant",
 ) -> Compose:
     return Compose(
         [
@@ -102,7 +102,7 @@ def build_neuroimaging_transforms(
             ResizeWithPadOrCropd(
                 keys=list(keys),
                 spatial_size=spatial_size,
-                mode=list(modes),
+                mode=mode,
                 allow_missing_keys=True,
             ),
             ToTensord(keys=list(keys), allow_missing_keys=True),
@@ -129,18 +129,15 @@ class AdniNeuroimagingDataset(Dataset[dict[str, Any]]):
             raise ValueError(f"No valid neuroimaging samples found under {self.root_dir}")
 
         keys: list[str] = []
-        modes: list[str] = []
         if any(s.brain_mask_path is not None for s in self.samples):
             keys.append("brain_mask")
-            modes.append("nearest")
         if any(s.muse_seg_path is not None for s in self.samples):
             keys.append("muse_seg")
-            modes.append("nearest")
 
         self.transforms = transforms or build_neuroimaging_transforms(
             spatial_size=spatial_size,
             keys=tuple(keys),
-            modes=tuple(modes),
+            mode="constant",
         )
 
     def __len__(self) -> int:
