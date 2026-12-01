@@ -5,7 +5,7 @@ raw_data/
 processed_data/
 checkpoints/
 weights/
-models/
+/models/
 outputs/
 logs/
 *.zip
