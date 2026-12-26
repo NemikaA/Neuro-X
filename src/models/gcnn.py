@@ -1,3 +1,11 @@
+"""Graph Convolutional Network (GCNN) branch for Neuro-X ROI structural brain graphs.
+
+Exposes the same dual-output interface as ``NeuroX3DCNN``:
+- ``extract_features(...)`` returns a fixed-size patient latent embedding ``(B, out_dim)``.
+- ``forward(..., return_embedding=False)`` returns ``logits`` of shape ``(B, 3)`` or
+  ``(logits, embedding)`` when ``return_embedding=True``.
+"""
+
 from __future__ import annotations
 
 import torch
@@ -49,6 +57,8 @@ class DenseGCNLayer(nn.Module):
 
 
 class BrainGCNEncoder(nn.Module):
+    """ROI Graph Convolutional Network encoder and CN/MCI/AD staging classifier."""
+
     def __init__(
         self,
         in_features: int = 6,
@@ -56,8 +66,13 @@ class BrainGCNEncoder(nn.Module):
         out_dim: int = 128,
         num_layers: int = 2,
         dropout: float = 0.1,
+        num_classes: int = 3,
     ) -> None:
         super().__init__()
+        self.in_features = in_features
+        self.embedding_dim = out_dim
+        self.num_classes = num_classes
+
         layers: list[DenseGCNLayer] = []
         current_dim = in_features
         for _ in range(num_layers):
@@ -69,21 +84,28 @@ class BrainGCNEncoder(nn.Module):
             nn.LayerNorm(out_dim),
             nn.GELU(),
         )
+        self.head_dropout = nn.Dropout(p=dropout)
+        self.classifier = nn.Linear(out_dim, num_classes)
 
-    def forward(
+    def extract_features(
         self,
         x: torch.Tensor,
-        edge_index: torch.Tensor,
+        edge_index: torch.Tensor | None = None,
         edge_attr: torch.Tensor | None = None,
+        *,
+        norm_adj: torch.Tensor | None = None,
     ) -> torch.Tensor:
-        num_nodes = x.shape[1]
-        norm_adj = build_normalized_adjacency(
-            num_nodes=num_nodes,
-            edge_index=edge_index,
-            edge_attr=edge_attr,
-            add_self_loops=True,
-            device=x.device,
-        )
+        """Return ``(B, out_dim)`` patient graph latent vector for multimodal fusion."""
+        if norm_adj is None:
+            if edge_index is None:
+                raise ValueError("Either 'edge_index' or precomputed 'norm_adj' must be provided.")
+            norm_adj = build_normalized_adjacency(
+                num_nodes=x.shape[1],
+                edge_index=edge_index,
+                edge_attr=edge_attr,
+                add_self_loops=True,
+                device=x.device,
+            )
 
         h = x
         for layer in self.layers:
@@ -93,3 +115,26 @@ class BrainGCNEncoder(nn.Module):
         max_pool = h.amax(dim=1)
         pooled = torch.cat([mean_pool, max_pool], dim=-1)
         return self.proj(pooled)
+
+    def forward(
+        self,
+        x: torch.Tensor,
+        edge_index: torch.Tensor | None = None,
+        edge_attr: torch.Tensor | None = None,
+        *,
+        norm_adj: torch.Tensor | None = None,
+        return_embedding: bool = False,
+    ) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
+        embedding = self.extract_features(
+            x,
+            edge_index=edge_index,
+            edge_attr=edge_attr,
+            norm_adj=norm_adj,
+        )
+        logits = self.classifier(self.head_dropout(embedding))
+        if return_embedding:
+            return logits, embedding
+        return logits
+
+
+NeuroXGCNN = BrainGCNEncoder
