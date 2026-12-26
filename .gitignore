@@ -3,6 +3,8 @@ dataset/
 local_dataset/
 raw_data/
 processed_data/
+processed_mri/
+artifacts/
 checkpoints/
 weights/
 /models/
@@ -42,6 +44,7 @@ __pycache__/
 venv/
 env/
 .pytest_cache/
+.ruff_cache/
 .mypy_cache/
 .ipynb_checkpoints/
 

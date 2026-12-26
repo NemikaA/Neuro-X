@@ -13,7 +13,22 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/ruff-action@v3
         with:
-          args: "check --extend-exclude *.ipynb"
+          args: "check ."
+
+  python-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.1.0"
+          pip install -r requirements.txt
+      - name: Run unit tests
+        run: pytest -v
 
   notebook-and-hygiene:
     runs-on: ubuntu-latest
